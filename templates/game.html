@@ -1,0 +1,347 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>房间 {{ room_code }} · ROYAL HOLD'EM</title>
+  <link rel="stylesheet" href="{{ base_path }}/static/css/styles.css" />
+</head>
+<body class="game-body" data-theme="emerald">
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+  <div id="throw-layer" class="throw-layer" aria-hidden="true"></div>
+  <div id="danmaku-layer" class="danmaku-layer" aria-hidden="true"></div>
+
+  <!-- Top HUD -->
+  <header class="top-hud">
+    <div class="hud-left">
+      <button id="leave-btn" class="hud-btn hud-btn-danger" type="button" title="退出房间">← 退出</button>
+      <div class="room-pill-group">
+        <button id="copy-room-code" class="room-code-pill" type="button" title="点击复制邀请链接与房间码">
+          <span class="room-pill-label" id="hud-room-name">牌桌</span>
+          <strong id="room-code">{{ room_code }}</strong>
+          <span class="copy-ico">📋</span>
+        </button>
+        <span id="hud-blinds" class="hud-meta-pill">盲注 10/20</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <!-- Voice Control Cluster -->
+      <div class="voice-cluster" id="voice-cluster">
+        <button id="voice-main-btn" class="hud-btn voice-btn" type="button" title="加入语音 / 开麦闭麦 (快捷键 M)">
+          <span id="voice-main-ico">🎙️</span>
+          <span id="voice-main-text">加入语音</span>
+          <span id="voice-meter-bars" class="voice-bars hidden" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
+        <button id="voice-deafen-btn" class="hud-btn hud-icon-btn hidden" type="button" title="静音房间语音">🔊</button>
+        <button id="voice-settings-btn" class="hud-btn hud-icon-btn" type="button" title="语音设置与成员">⚙️</button>
+      </div>
+
+      <!-- Utility Icons -->
+      <button id="add-bot-top-btn" class="hud-btn hud-btn-gold hidden" type="button" title="添加 AI 牌手">+ AI</button>
+      <button id="stats-btn" class="hud-btn hud-icon-btn" type="button" title="战绩榜 / 盈亏统计">🏆</button>
+      <button id="guide-btn" class="hud-btn hud-icon-btn" type="button" title="德州牌型大小速查">📖</button>
+      <button id="theme-btn" class="hud-btn hud-icon-btn" type="button" title="切换牌桌主题色">🎨</button>
+      <button id="sfx-btn" class="hud-btn hud-icon-btn" type="button" title="牌桌音效开关">🔔</button>
+      <button id="room-settings-btn" class="hud-btn hud-icon-btn hidden" type="button" title="房主牌桌设置">🛠️</button>
+      <button id="chat-toggle-btn" class="hud-btn hud-icon-btn" type="button" title="牌桌聊天与行动日志">
+        💬<span id="chat-unread-dot" class="unread-dot hidden"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Poker Arena -->
+  <main class="poker-arena">
+    <div class="table-stage" id="table-stage">
+      <!-- Oval Casino Felt Table -->
+      <div class="poker-table">
+        <div class="table-rail">
+          <div class="table-felt">
+            <div class="felt-inner-line"></div>
+            <div class="felt-watermark">ROYAL HOLD'EM</div>
+
+            <!-- Center Board Hub -->
+            <div class="board-hub">
+              <div class="board-top-meta">
+                <span id="phase-badge" class="phase-badge">等待开局</span>
+                <div class="pot-pill">
+                  <span class="pot-chip-icon">🪙</span>
+                  <span>底池</span>
+                  <strong id="pot-value">0</strong>
+                </div>
+                <span id="hand-num-pill" class="hand-num-pill hidden">#1</span>
+              </div>
+
+              <div id="community-cards" class="community-cards"></div>
+
+              <div id="status-banner" class="status-banner">正在连接牌桌...</div>
+              <div id="result-banner" class="result-banner hidden"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Radial Seats Container (Desktop oval / Mobile adaptive) -->
+      <div id="seats-layer" class="seats-layer"></div>
+    </div>
+  </main>
+
+  <!-- Floating Emote Bar Popover -->
+  <div id="emote-popover" class="floating-popover emote-popover hidden">
+    <div class="popover-title">快捷表情 &amp; 语音台词</div>
+    <div class="emote-grid">
+      <button type="button" class="emote-item" data-emote="😎" data-label="稳如老狗">😎</button>
+      <button type="button" class="emote-item" data-emote="😂" data-label="哈哈哈笑死">😂</button>
+      <button type="button" class="emote-item" data-emote="🤑" data-label="收米收米!">🤑</button>
+      <button type="button" class="emote-item" data-emote="😱" data-label="这牌太吓人了">😱</button>
+      <button type="button" class="emote-item" data-emote="🔥" data-label="All-in 不服来战!">🔥</button>
+      <button type="button" class="emote-item" data-emote="🤔" data-label="让我思考一下...">🤔</button>
+      <button type="button" class="emote-item" data-emote="👏" data-label="打得漂亮!">👏</button>
+      <button type="button" class="emote-item" data-emote="💀" data-label="寄了寄了">💀</button>
+    </div>
+    <div class="phrase-list">
+      <button type="button" class="phrase-chip" data-emote="⏳" data-label="快点吧，花儿都谢了">快点吧，花儿都谢了</button>
+      <button type="button" class="phrase-chip" data-emote="🎭" data-label="你绝对在偷鸡！">你绝对在偷鸡！</button>
+      <button type="button" class="phrase-chip" data-emote="👑" data-label="承让承让，谢谢老板">承让承让，谢谢老板</button>
+      <button type="button" class="phrase-chip" data-emote="🙏" data-label="发牌员救我一手！">发牌员救我一手！</button>
+    </div>
+  </div>
+
+  <!-- Floating Voice Settings Popover -->
+  <div id="voice-popover" class="floating-popover voice-popover hidden">
+    <div class="popover-header">
+      <span>🎙️ 牌桌实时语音</span>
+      <span id="voice-status-tag" class="voice-tag">未加入</span>
+    </div>
+    <div class="voice-pop-controls">
+      <label class="check-toggle">
+        <input id="ptt-mode-toggle" type="checkbox" />
+        <span>按住说话模式（桌面端按住空格键）</span>
+      </label>
+      <div class="voice-mode-row">
+        <span>传输模式</span>
+        <select id="voice-mode-select">
+          <option value="webrtc">自动（WebRTC 低延迟优先）</option>
+          <option value="relay">兼容中继（穿透受限时使用）</option>
+        </select>
+      </div>
+      <div class="mic-level-wrap">
+        <span>麦克风音量</span>
+        <div class="mic-level-track"><div id="mic-level-fill" class="mic-level-fill"></div></div>
+      </div>
+    </div>
+    <div class="popover-subtitle">语音频道成员</div>
+    <div id="voice-peers-list" class="voice-peers-list">
+      <div class="voice-empty">暂无成员加入语音频道</div>
+    </div>
+    <div class="voice-pop-footer">
+      <button id="voice-leave-btn" type="button" class="btn-danger btn-sm hidden">退出语音</button>
+      <button id="voice-close-pop" type="button" class="btn-ghost btn-sm">关闭</button>
+    </div>
+  </div>
+
+  <!-- Floating Seat Context Popover (Props / Gift / Voice Mute / Host Actions) -->
+  <div id="seat-menu-popover" class="floating-popover seat-menu-popover hidden"></div>
+
+  <!-- Bottom Control Dock -->
+  <footer class="bottom-dock">
+    <div class="dock-inner">
+      <!-- Left quick fun controls -->
+      <div class="dock-side-tools">
+        <button id="emote-toggle-btn" class="dock-mini-btn" type="button" title="表情与快捷语">😄 表情</button>
+        <button id="ptt-hold-btn" class="dock-mini-btn ptt-btn hidden" type="button">🎙️ 按住说话</button>
+        <div id="my-strength-pill" class="strength-pill hidden">
+          <span class="strength-dot"></span>
+          <span id="my-strength-text">高牌</span>
+        </div>
+      </div>
+
+      <!-- Waiting Phase Controls -->
+      <div id="waiting-controls" class="waiting-controls">
+        <button id="ready-btn" class="btn-gold btn-ready" type="button">准备开局</button>
+        <button id="rebuy-btn" class="btn-emerald hidden" type="button">💰 一键补码</button>
+        <button id="show-hand-btn" class="btn-outline hidden" type="button">👀 亮牌炫耀</button>
+        <button id="rabbit-btn" class="btn-outline hidden" type="button">🐰 猎兔看牌</button>
+        <button id="add-bot-dock-btn" class="btn-ghost hidden" type="button">🤖 添加 AI 牌手</button>
+      </div>
+
+      <!-- In-Hand Turn Controls -->
+      <div id="action-controls" class="action-controls hidden">
+        <div class="raise-strip">
+          <div class="pot-presets" id="pot-presets">
+            <button type="button" class="pot-preset-btn" data-preset="min">最小</button>
+            <button type="button" class="pot-preset-btn" data-preset="0.33">1/3池</button>
+            <button type="button" class="pot-preset-btn" data-preset="0.5">1/2池</button>
+            <button type="button" class="pot-preset-btn" data-preset="0.67">2/3池</button>
+            <button type="button" class="pot-preset-btn" data-preset="1">满池</button>
+            <button type="button" class="pot-preset-btn allin-preset" data-preset="allin">ALL-IN</button>
+          </div>
+          <div class="slider-line">
+            <button id="raise-minus" type="button" class="step-btn" title="减少一个大盲">−</button>
+            <input id="raise-slider" type="range" min="0" max="0" step="1" value="0" />
+            <button id="raise-plus" type="button" class="step-btn" title="增加一个大盲">+</button>
+            <input id="raise-amount" type="number" min="0" placeholder="金额" />
+          </div>
+        </div>
+
+        <div class="action-btn-row">
+          <button type="button" class="act-btn act-fold" data-action="fold">弃牌 <kbd>F</kbd></button>
+          <button type="button" class="act-btn act-check" data-action="check">过牌 <kbd>C</kbd></button>
+          <button type="button" class="act-btn act-call" data-action="call">跟注 <kbd>C</kbd></button>
+          <button id="raise-btn" type="button" class="act-btn act-raise" data-action="raise">加注 <kbd>R</kbd></button>
+        </div>
+      </div>
+
+      <!-- Idle In-Hand Indicator -->
+      <div id="watching-bar" class="watching-bar hidden">
+        <span id="watching-text">等待其他牌手行动...</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Slide-over Chat & Action Log Drawer -->
+  <aside id="chat-drawer" class="chat-drawer hidden" aria-label="聊天与战报">
+    <div class="drawer-header">
+      <div class="drawer-tabs">
+        <button id="drawer-tab-chat" type="button" class="drawer-tab active">牌桌聊天</button>
+        <button id="drawer-tab-log" type="button" class="drawer-tab">行动战报</button>
+      </div>
+      <div class="drawer-actions">
+        <label class="danmaku-switch" title="弹幕显示">
+          <input id="danmaku-toggle" type="checkbox" checked />
+          <span>弹幕</span>
+        </label>
+        <button id="chat-close-btn" type="button" class="icon-close">✕</button>
+      </div>
+    </div>
+
+    <div id="chat-panel" class="drawer-body">
+      <div id="chat-messages" class="chat-messages"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" type="text" maxlength="160" placeholder="发条消息或吐槽..." autocomplete="off" />
+        <button type="submit" class="btn-gold btn-sm">发送</button>
+      </form>
+    </div>
+
+    <div id="log-panel" class="drawer-body hidden">
+      <div id="action-log-list" class="action-log-list"></div>
+    </div>
+  </aside>
+
+  <!-- Scoreboard / Stats Modal -->
+  <div id="stats-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-wide">
+      <div class="modal-head">
+        <h3>🏆 牌桌战绩与盈亏结算</h3>
+        <button type="button" class="icon-close" data-close-modal="stats-modal">✕</button>
+      </div>
+      <div class="stats-table-wrap">
+        <table class="stats-table">
+          <thead>
+            <tr>
+              <th>牌手</th>
+              <th>当前筹码</th>
+              <th>总买入</th>
+              <th>净盈亏</th>
+              <th>胜场/局数</th>
+              <th>最大底池</th>
+            </tr>
+          </thead>
+          <tbody id="stats-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hand Rankings Cheat-Sheet Modal -->
+  <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-wide">
+      <div class="modal-head">
+        <h3>📖 德州扑克牌型大小速查</h3>
+        <button type="button" class="icon-close" data-close-modal="guide-modal">✕</button>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-item"><span class="g-rank">1</span><strong>皇家同花顺</strong><span class="g-eg">♠A ♠K ♠Q ♠J ♠10</span></div>
+        <div class="guide-item"><span class="g-rank">2</span><strong>同花顺</strong><span class="g-eg">♥9 ♥8 ♥7 ♥6 ♥5</span></div>
+        <div class="guide-item"><span class="g-rank">3</span><strong>四条 (金刚)</strong><span class="g-eg">♠A ♥A ♦A ♣A ♠K</span></div>
+        <div class="guide-item"><span class="g-rank">4</span><strong>葫芦 (满堂红)</strong><span class="g-eg">♠K ♥K ♦K ♠9 ♣9</span></div>
+        <div class="guide-item"><span class="g-rank">5</span><strong>同花</strong><span class="g-eg">♦A ♦J ♦8 ♦5 ♦2</span></div>
+        <div class="guide-item"><span class="g-rank">6</span><strong>顺子</strong><span class="g-eg">♠10 ♥9 ♦8 ♣7 ♠6</span></div>
+        <div class="guide-item"><span class="g-rank">7</span><strong>三条</strong><span class="g-eg">♠Q ♥Q ♦Q ♠A ♣7</span></div>
+        <div class="guide-item"><span class="g-rank">8</span><strong>两对</strong><span class="g-eg">♠J ♥J ♦8 ♣8 ♠A</span></div>
+        <div class="guide-item"><span class="g-rank">9</span><strong>一对</strong><span class="g-eg">♠A ♥A ♦K ♣9 ♠4</span></div>
+        <div class="guide-item"><span class="g-rank">10</span><strong>高牌</strong><span class="g-eg">♠A ♥Q ♦9 ♣6 ♠2</span></div>
+      </div>
+      <div class="guide-shortcuts">
+        <strong>桌面快捷键：</strong><code>F</code> 弃牌 · <code>C</code> 过牌/跟注 · <code>R</code> 加注 · <code>M</code> 开关麦 · 按住 <code>Space</code> 语音通话
+      </div>
+    </div>
+  </div>
+
+  <!-- Host Room Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>🛠️ 房主牌桌设置</h3>
+        <button type="button" class="icon-close" data-close-modal="settings-modal">✕</button>
+      </div>
+      <form id="settings-form" class="form-panel">
+        <label class="field">
+          <span>大盲注 (BB)</span>
+          <input id="setting-bb" type="number" min="2" required />
+        </label>
+        <label class="field">
+          <span>行动思考限时</span>
+          <select id="setting-timeout">
+            <option value="0">不限时</option>
+            <option value="15">15 秒</option>
+            <option value="20">20 秒</option>
+            <option value="30">30 秒</option>
+            <option value="45">45 秒</option>
+            <option value="60">60 秒</option>
+          </select>
+        </label>
+        <label class="check-toggle">
+          <input id="setting-rebuy" type="checkbox" />
+          <span>允许一键补码</span>
+        </label>
+        <label class="check-toggle">
+          <input id="setting-public" type="checkbox" />
+          <span>展示在公开大厅</span>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" data-close-modal="settings-modal">取消</button>
+          <button type="submit" class="btn-gold">保存设置</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Generic Confirm / Input Modal -->
+  <div id="dialog-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="dialog-title">确认操作</h3>
+      <p id="dialog-desc" class="modal-desc"></p>
+      <div id="dialog-input-wrap" class="hidden">
+        <input id="dialog-input" type="number" min="1" class="dialog-input" />
+      </div>
+      <div class="modal-actions">
+        <button id="dialog-cancel" type="button" class="btn-ghost">取消</button>
+        <button id="dialog-confirm" type="button" class="btn-gold">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script>
+    window.__BASE_PATH__ = "{{ base_path }}";
+    window.__ROOM_CODE__ = "{{ room_code }}";
+    window.__PLAYER_ID__ = "{{ player_id }}";
+  </script>
+  <script src="{{ base_path }}/static/js/socket.io.min.js"></script>
+  <script src="{{ base_path }}/static/js/sfx.js"></script>
+  <script src="{{ base_path }}/static/js/voice.js"></script>
+  <script src="{{ base_path }}/static/js/game.js"></script>
+</body>
+</html>

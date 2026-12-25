@@ -1,0 +1,186 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ROYAL HOLD'EM · 联机德州扑克语音俱乐部</title>
+  <link rel="stylesheet" href="{{ base_path }}/static/css/styles.css" />
+</head>
+<body class="home-body">
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="suit-float s1">♠</span>
+    <span class="suit-float s2">♥</span>
+    <span class="suit-float s3">♦</span>
+    <span class="suit-float s4">♣</span>
+  </div>
+
+  <main class="home-shell">
+    <header class="brand-hero">
+      <div class="brand-badge">ROYAL HOLD'EM LOUNGE · V3</div>
+      <h1>联机德州扑克俱乐部</h1>
+      <p class="hero-sub">实时开麦语音 · 3D 翻牌音效 · 互动道具 · AI 牌手陪练</p>
+    </header>
+
+    <section class="home-grid">
+      <!-- Left: Profile & Avatar Card -->
+      <aside class="glass-card profile-card">
+        <div class="card-section-title">牌手形象</div>
+        <div class="avatar-preview-wrap">
+          <div id="avatar-preview" class="avatar-preview" style="background: #1f8f63;">🃏</div>
+          <div class="avatar-preview-meta">
+            <div id="preview-name" class="preview-name">神秘牌手</div>
+            <div class="preview-hint">选择头像与专属底色</div>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>你的昵称</span>
+          <input id="global-username" type="text" maxlength="20" placeholder="输入牌桌昵称（最多20字）" autocomplete="nickname" />
+        </label>
+
+        <div class="picker-group">
+          <span class="picker-label">选择头像</span>
+          <div id="avatar-picker" class="avatar-picker">
+            {% for av in avatars %}
+            <button type="button" class="avatar-opt{% if loop.first %} active{% endif %}" data-avatar="{{ av }}">{{ av }}</button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="picker-group">
+          <span class="picker-label">头像底色</span>
+          <div id="color-picker" class="color-picker">
+            {% for col in avatar_colors %}
+            <button type="button" class="color-opt{% if loop.first %} active{% endif %}" data-color="{{ col }}" style="background: {{ col }};" aria-label="color {{ col }}"></button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="feature-pills">
+          <span class="feature-pill">🎙️ 实时开麦语音</span>
+          <span class="feature-pill">🤖 AI 牌手随时凑局</span>
+          <span class="feature-pill">🐰 猎兔 &amp; 亮牌</span>
+          <span class="feature-pill">🍅 互动扔道具</span>
+        </div>
+      </aside>
+
+      <!-- Right: Create / Join / Public Lobby -->
+      <section class="glass-card action-card">
+        <div class="tab-row" role="tablist">
+          <button id="tab-create" class="tab-btn active" type="button" role="tab">创建牌桌</button>
+          <button id="tab-join" class="tab-btn" type="button" role="tab">房间码加入</button>
+          <button id="tab-lobby" class="tab-btn" type="button" role="tab">
+            公开大厅 <span id="lobby-count-badge" class="count-badge">0</span>
+          </button>
+        </div>
+
+        <!-- Create Form -->
+        <form id="create-form" class="form-panel">
+          <label class="field">
+            <span>牌桌名称（可选）</span>
+            <input type="text" name="room_name" maxlength="24" placeholder="例如：周五深夜德州局" />
+          </label>
+
+          <div class="preset-row">
+            <span class="picker-label">快速盲注预设</span>
+            <div class="preset-btns">
+              <button type="button" class="preset-chip" data-chips="1000" data-bb="20">休闲 1000 / 20</button>
+              <button type="button" class="preset-chip active" data-chips="2000" data-bb="20">标准 2000 / 20</button>
+              <button type="button" class="preset-chip" data-chips="5000" data-bb="50">进阶 5000 / 50</button>
+              <button type="button" class="preset-chip" data-chips="10000" data-bb="100">豪客 10000 / 100</button>
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <label class="field">
+              <span>起始筹码</span>
+              <input type="number" name="starting_chips" required min="20" max="10000000" value="2000" />
+            </label>
+            <label class="field">
+              <span>大盲注 (BB)</span>
+              <input type="number" name="big_blind" required min="2" value="20" />
+            </label>
+            <label class="field">
+              <span>最大座位数</span>
+              <select name="max_players">
+                <option value="2">2 人单挑</option>
+                <option value="4">4 人快桌</option>
+                <option value="6" selected>6 人标准桌</option>
+                <option value="8">8 人大桌</option>
+                <option value="9">9 人满员桌</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="form-row-2">
+            <label class="field">
+              <span>行动思考限时</span>
+              <select name="turn_timeout">
+                <option value="0">不限时</option>
+                <option value="20">20 秒（快节奏）</option>
+                <option value="30" selected>30 秒（推荐）</option>
+                <option value="45">45 秒（休闲）</option>
+                <option value="60">60 秒</option>
+              </select>
+            </label>
+            <div class="toggle-stack">
+              <label class="check-toggle">
+                <input type="checkbox" name="is_public" checked />
+                <span>展示在公开大厅</span>
+              </label>
+              <label class="check-toggle">
+                <input type="checkbox" name="allow_rebuy" checked />
+                <span>允许输光后一键补码</span>
+              </label>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-gold btn-lg">创建牌桌并入座</button>
+        </form>
+
+        <!-- Join by Code Form -->
+        <form id="join-form" class="form-panel hidden">
+          <label class="field">
+            <span>6 位房间代码</span>
+            <input type="text" name="room_code" required maxlength="6" placeholder="输入房间码，例如 AB12CD" class="code-input" />
+          </label>
+          <p class="form-tip">也可直接打开朋友分享的邀请链接自动填入房间码。</p>
+          <button type="submit" class="btn-gold btn-lg">立即加入牌桌</button>
+        </form>
+
+        <!-- Public Lobby Panel -->
+        <div id="lobby-panel" class="lobby-panel hidden">
+          <div class="lobby-toolbar">
+            <span class="lobby-hint">点击下方公开牌桌即可直接入座</span>
+            <button id="refresh-lobby-btn" type="button" class="btn-ghost btn-sm">刷新列表</button>
+          </div>
+          <div id="public-rooms-list" class="public-rooms-list">
+            <div class="empty-lobby">正在加载大厅牌桌...</div>
+          </div>
+        </div>
+
+        <p id="home-error" class="error-text" role="alert"></p>
+      </section>
+    </section>
+  </main>
+
+  <!-- In-app Reconnect Modal -->
+  <div id="reconnect-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3>检测到同名玩家</h3>
+      <p id="reconnect-msg" class="modal-desc"></p>
+      <div class="modal-actions">
+        <button id="reconnect-cancel" type="button" class="btn-ghost">取消</button>
+        <button id="reconnect-confirm" type="button" class="btn-gold">以此身份重连</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script>
+    window.__BASE_PATH__ = "{{ base_path }}";
+  </script>
+  <script src="{{ base_path }}/static/js/home.js"></script>
+</body>
+</html>
