@@ -280,6 +280,59 @@ def serialize_session(session: HubSession, viewer: str = "p1") -> Dict[str, Any]
     return _public_state(session, viewer)
 
 
+def _auto_resolve_bots(session: HubSession) -> None:
+    """Let AI seats take simple turns so a single visitor can keep playing."""
+    if session.winner or session.current_player == "p1":
+        return
+    if session.mode in {"doudizhu", "baohuang", "gouji"}:
+        module = _engine("cards_games")
+        while not session.winner and session.current_player != "p1":
+            bot_id = session.current_player
+            hand = session.hands[bot_id]
+            previous = [_tuple_card(c) for c in session.last_play]
+            choice = None
+            for candidate in hand:
+                candidate_cards = [_tuple_card(candidate)]
+                if not previous or (module and getattr(module, "compare_play", lambda *_: False)(candidate_cards, previous)):
+                    choice = candidate
+                    break
+            if choice is None:
+                session.history.append(f"{next(p['name'] for p in session.players if p['id'] == bot_id)} 过牌")
+                _advance(session)
+                continue
+            hand.remove(choice)
+            session.last_play = [choice]
+            session.history.append(f"{next(p['name'] for p in session.players if p['id'] == bot_id)} 出牌 {choice}")
+            if not hand:
+                session.winner = bot_id
+                session.status = f"{next(p['name'] for p in session.players if p['id'] == bot_id)} 获胜"
+                break
+            _advance(session)
+        if not session.winner and session.current_player == "p1":
+            session.status = "轮到你行动"
+    elif session.mode == "uno" and session.runtime is not None:
+        module = _engine("uno")
+        while not session.runtime.winner and session.runtime.current_player != 0:
+            index = session.runtime.current_player
+            moves = module.legal_moves(session.runtime, index)
+            if moves:
+                module.play_card(session.runtime, index, moves[0], chosen_color="red")
+            else:
+                module.draw_cards(session.runtime, index, 1)
+            if session.runtime.current_player == index:
+                module.next_player(session.runtime)
+        session.hands = {p["id"]: [_label_card(c) for c in session.runtime.hands[i]] for i, p in enumerate(session.players)}
+        session.draw_pile = [_label_card(c) for c in session.runtime.draw_pile]
+        session.discard_pile = [_label_card(c) for c in session.runtime.discard_pile]
+        session.current_index = session.runtime.current_player
+        session.chosen_color = session.runtime.chosen_color or ""
+        if session.runtime.winner is not None:
+            session.winner = session.players[session.runtime.winner]["id"]
+            session.status = f"{session.players[session.runtime.winner]['name']} 赢得 UNO"
+        elif session.current_player == "p1":
+            session.status = "轮到你行动"
+
+
 def apply_action(session: HubSession, action: str, player_id: str = "p1", cards: Optional[List[str]] = None, card: str = "", color: str = "") -> Dict[str, Any]:
     action = (action or "").strip().lower()
     if session.winner:
@@ -315,6 +368,7 @@ def apply_action(session: HubSession, action: str, player_id: str = "p1", cards:
                 session.status = f"{next(p['name'] for p in session.players if p['id'] == player_id)} 获胜"
             else:
                 _advance(session)
+            _auto_resolve_bots(session)
         else:
             raise ValueError("支持的动作：play 或 pass")
     elif session.mode == "uno":
@@ -344,6 +398,7 @@ def apply_action(session: HubSession, action: str, player_id: str = "p1", cards:
             if session.runtime.winner is not None:
                 session.winner = session.players[session.runtime.winner]["id"]
                 session.status = f"{session.players[session.runtime.winner]['name']} 赢得 UNO"
+            _auto_resolve_bots(session)
             return _public_state(session, player_id)
         top = session.discard_pile[-1] if session.discard_pile else ""
         if action == "draw":
