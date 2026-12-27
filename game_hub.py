@@ -331,6 +331,22 @@ def _auto_resolve_bots(session: HubSession) -> None:
             session.status = f"{session.players[session.runtime.winner]['name']} 赢得 UNO"
         elif session.current_player == "p1":
             session.status = "轮到你行动"
+    elif session.mode == "mahjong" and session.runtime is not None:
+        module = _engine("mahjong")
+        while session.current_player != "p1":
+            index = session.current_index
+            try:
+                module.draw_tile(session.runtime.hands[index], session.runtime.wall)
+                tile = session.runtime.hands[index][-1]
+                module.discard_tile(session.runtime.hands[index], tile)
+                session.runtime.discards[index].append(tile)
+                session.history.append(f"{session.players[index]['name']} 摸打 {tile}")
+            except Exception:
+                pass
+            _advance(session)
+        session.hands = {p["id"]: list(session.runtime.hands[i]) for i, p in enumerate(session.players)}
+        session.draw_pile = list(session.runtime.wall)
+        session.status = "轮到你行动"
 
 
 def apply_action(session: HubSession, action: str, player_id: str = "p1", cards: Optional[List[str]] = None, card: str = "", color: str = "") -> Dict[str, Any]:
@@ -349,6 +365,7 @@ def apply_action(session: HubSession, action: str, player_id: str = "p1", cards:
             session.status = f"{next(p['name'] for p in session.players if p['id'] == player_id)} 选择过牌"
             session.history.append(session.status)
             _advance(session)
+            _auto_resolve_bots(session)
         elif action == "play":
             if not cards or any(c not in hand for c in cards):
                 raise ValueError("请选择手牌中的牌")
@@ -453,6 +470,7 @@ def apply_action(session: HubSession, action: str, player_id: str = "p1", cards:
             session.status = f"{next(p['name'] for p in session.players if p['id'] == player_id)} 打出 {chosen}"
             session.history.append(session.status)
             _advance(session)
+            _auto_resolve_bots(session)
         elif action == "swap":
             if session.variant != "chuanma" or len(cards) != 3 or any(c not in hand for c in cards):
                 raise ValueError("川麻换三张需要选择三张手牌")
