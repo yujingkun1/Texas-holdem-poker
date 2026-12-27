@@ -18,11 +18,11 @@ from typing import Any, Dict, List, Optional
 
 GAME_CATALOG: List[Dict[str, Any]] = [
     {"id": "texas-holdem", "name": "德州扑克", "players": "2–9", "status": "online", "path": "/"},
-    {"id": "doudizhu", "name": "斗地主", "players": "3", "status": "mvp", "path": "/games?mode=doudizhu"},
-    {"id": "baohuang", "name": "保皇", "players": "5", "status": "mvp", "path": "/games?mode=baohuang"},
-    {"id": "gouji", "name": "够级", "players": "6", "status": "mvp", "path": "/games?mode=gouji"},
-    {"id": "uno", "name": "UNO", "players": "2–10", "status": "mvp", "path": "/games?mode=uno"},
-    {"id": "mahjong", "name": "麻将", "players": "4", "status": "mvp", "path": "/games?mode=mahjong"},
+    {"id": "doudizhu", "name": "斗地主", "players": "3", "status": "realtime", "path": "/games?mode=doudizhu"},
+    {"id": "baohuang", "name": "保皇", "players": "5", "status": "realtime", "path": "/games?mode=baohuang"},
+    {"id": "gouji", "name": "够级", "players": "6", "status": "realtime", "path": "/games?mode=gouji"},
+    {"id": "uno", "name": "UNO", "players": "2–10", "status": "realtime", "path": "/games?mode=uno"},
+    {"id": "mahjong", "name": "麻将", "players": "4", "status": "realtime", "path": "/games?mode=mahjong"},
 ]
 
 MODE_ALIASES = {
@@ -129,8 +129,11 @@ def _tuple_card(label: str) -> tuple:
 
 def _players_for(mode: str, host: str) -> List[Dict[str, Any]]:
     count = {"doudizhu": 3, "baohuang": 5, "gouji": 6, "uno": 4, "mahjong": 4}[mode]
-    return [{"id": "p1", "name": host or "玩家", "seat": 0}] + [
-        {"id": f"p{i}", "name": f"AI {i}", "seat": i - 1} for i in range(2, count + 1)
+    return [{"id": "p1", "name": host or "玩家", "seat": 0, "is_bot": False, "connected": False, "sid": None,
+             "voice_joined": False, "voice_muted": True, "voice_speaking": False, "voice_mode": "webrtc"}] + [
+        {"id": f"p{i}", "name": f"AI {i}", "seat": i - 1, "is_bot": True, "connected": False, "sid": None,
+         "voice_joined": False, "voice_muted": True, "voice_speaking": False, "voice_mode": "webrtc"}
+        for i in range(2, count + 1)
     ]
 
 
@@ -221,6 +224,38 @@ def get_session(session_id: str) -> Optional[HubSession]:
         return _sessions.get((session_id or "").upper())
 
 
+def get_player(session: HubSession, player_id: str) -> Optional[Dict[str, Any]]:
+    return next((player for player in session.players if player["id"] == player_id), None)
+
+
+def join_session(session: HubSession, name: str, player_id: str = "") -> Dict[str, Any]:
+    """Attach a human to a reserved seat, or reconnect an existing player."""
+    requested_id = (player_id or "").strip()
+    if requested_id:
+        existing = get_player(session, requested_id)
+        if existing and not existing.get("is_bot"):
+            if name.strip():
+                existing["name"] = name.strip()[:20]
+            return existing
+    normalized = (name or "牌友").strip()[:20] or "牌友"
+    duplicate = next((p for p in session.players if not p.get("is_bot") and p.get("name", "").lower() == normalized.lower()), None)
+    if duplicate:
+        return duplicate
+    seat = next((p for p in session.players if p.get("is_bot")), None)
+    if seat is None:
+        raise ValueError("房间人数已满")
+    seat["name"] = normalized
+    seat["is_bot"] = False
+    seat["connected"] = False
+    seat["sid"] = None
+    seat["voice_joined"] = False
+    seat["voice_muted"] = True
+    seat["voice_speaking"] = False
+    session.history.append(f"{normalized} 加入了房间")
+    session.status = f"{normalized} 已加入，轮到 {next(p['name'] for p in session.players if p['id'] == session.current_player)}"
+    return seat
+
+
 def _invoke_validator(module: Any, hand: List[Any], cards: List[Any], last_play: Optional[List[Any]] = None) -> bool:
     if module is None:
         return True
@@ -254,12 +289,20 @@ def _advance(session: HubSession, steps: int = 1) -> None:
 
 
 def _public_state(session: HubSession, viewer: str = "p1") -> Dict[str, Any]:
+    public_players = [
+        {key: player.get(key) for key in ("id", "name", "seat", "is_bot", "connected", "voice_joined", "voice_muted", "voice_speaking", "voice_mode")}
+        for player in session.players
+    ]
+    voice_peers = [
+        {"id": p["id"], "name": p["name"], "muted": p.get("voice_muted", True), "speaking": p.get("voice_speaking", False), "mode": p.get("voice_mode", "webrtc")}
+        for p in session.players if p.get("voice_joined") and p.get("connected") and not p.get("is_bot")
+    ]
     return {
         "id": session.id,
         "mode": session.mode,
         "variant": session.variant,
         "host": session.host,
-        "players": session.players,
+        "players": public_players,
         "current_player": session.current_player,
         "current_player_name": next((p["name"] for p in session.players if p["id"] == session.current_player), ""),
         "your_player": viewer,
@@ -273,6 +316,9 @@ def _public_state(session: HubSession, viewer: str = "p1") -> Dict[str, Any]:
         "history": session.history[-12:],
         "metadata": session.metadata,
         "draw_count": len(session.draw_pile),
+        "voice_peers": voice_peers,
+        "chat_history": list(session.metadata.get("chat_history", []))[-60:],
+        "room_url": f"/games?session={session.id}",
     }
 
 
@@ -286,7 +332,7 @@ def _auto_resolve_bots(session: HubSession) -> None:
         return
     if session.mode in {"doudizhu", "baohuang", "gouji"}:
         module = _engine("cards_games")
-        while not session.winner and session.current_player != "p1":
+        while not session.winner and session.current_player != "p1" and get_player(session, session.current_player).get("is_bot"):
             bot_id = session.current_player
             hand = session.hands[bot_id]
             previous = [_tuple_card(c) for c in session.last_play]
@@ -312,7 +358,7 @@ def _auto_resolve_bots(session: HubSession) -> None:
             session.status = "轮到你行动"
     elif session.mode == "uno" and session.runtime is not None:
         module = _engine("uno")
-        while not session.runtime.winner and session.runtime.current_player != 0:
+        while not session.runtime.winner and session.runtime.current_player != 0 and session.players[session.runtime.current_player].get("is_bot"):
             index = session.runtime.current_player
             moves = module.legal_moves(session.runtime, index)
             if moves:
@@ -333,7 +379,7 @@ def _auto_resolve_bots(session: HubSession) -> None:
             session.status = "轮到你行动"
     elif session.mode == "mahjong" and session.runtime is not None:
         module = _engine("mahjong")
-        while session.current_player != "p1":
+        while session.current_player != "p1" and get_player(session, session.current_player).get("is_bot"):
             index = session.current_index
             try:
                 module.draw_tile(session.runtime.hands[index], session.runtime.wall)

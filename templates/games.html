@@ -43,8 +43,8 @@
           </select>
         </div>
         <div class="hub-note">
-          <strong>MVP 规则引擎</strong>
-          <p>每种玩法都使用独立、可测试的 Python 规则模块，后续可无缝接入多人 Socket.IO 房间。</p>
+          <strong>多人实时房间</strong>
+          <p>同一房间支持多位真实玩家，状态、聊天、语音和邀请链接通过 Socket.IO 实时同步。</p>
         </div>
       </aside>
 
@@ -64,6 +64,13 @@
           </label>
           <button class="primary-action" type="submit">创建试玩房间</button>
         </form>
+        <form id="join-game-form" class="join-row">
+          <label>
+            <span>加入房间码</span>
+            <input id="join-session-id" maxlength="10" placeholder="输入朋友发来的房间码" autocomplete="off" />
+          </label>
+          <button class="secondary-action" type="submit">加入房间</button>
+        </form>
         <p id="game-error" class="game-error" role="alert"></p>
 
         <div id="session-view" class="session-view hidden">
@@ -81,8 +88,34 @@
               <strong id="draw-count">—</strong>
             </div>
           </div>
+          <div class="session-tools">
+            <div class="invite-tools">
+              <span class="muted-label">邀请好友</span>
+              <input id="invite-url" readonly aria-label="邀请链接" />
+              <button type="button" class="secondary-action small" id="copy-invite-btn">复制邀请链接</button>
+            </div>
+            <div class="voice-tools">
+              <button id="voice-main-btn" class="secondary-action" type="button"><span id="voice-main-ico">麦克风</span> <span id="voice-main-text">加入语音</span><span id="voice-meter-bars" class="hidden"></span></button>
+              <button id="voice-deafen-btn" class="secondary-action" type="button">静音牌友</button>
+              <button id="voice-settings-btn" class="secondary-action" type="button">语音设置</button>
+            </div>
+          </div>
+          <div id="voice-popover" class="voice-popover hidden">
+            <div class="voice-popover-head"><strong>房间语音</strong><span id="voice-status-tag" class="voice-tag">未加入</span></div>
+            <label class="voice-option"><input id="ptt-mode-toggle" type="checkbox" /> 按住说话</label>
+            <select id="voice-mode-select"><option value="webrtc">WebRTC 低延迟</option><option value="relay">兼容中继</option></select>
+            <div class="mic-level-track"><div id="mic-level-fill" class="mic-level-fill"></div></div>
+            <div id="voice-peers-list" class="voice-peers-list"></div>
+            <button id="voice-leave-btn" class="secondary-action small hidden" type="button">退出语音</button>
+            <button id="voice-close-pop" class="secondary-action small" type="button">关闭</button>
+          </div>
+          <button id="ptt-hold-btn" class="secondary-action small hidden" type="button">按住说话</button>
           <div class="table-status" id="table-status">等待操作</div>
           <div class="players-strip" id="players-strip"></div>
+          <div class="table-preview">
+            <div><span class="muted-label">当前牌面</span><div id="table-cards" class="table-cards"></div></div>
+            <div><span class="muted-label">上一手</span><div id="last-play-cards" class="table-cards"></div></div>
+          </div>
           <div class="hand-section">
             <div class="hand-heading">
               <div>
@@ -110,6 +143,11 @@
             <div class="muted-label">行动记录</div>
             <ul id="history-list"></ul>
           </div>
+          <div class="chat-box">
+            <div class="muted-label">房间聊天</div>
+            <div id="hub-chat-messages" class="hub-chat-messages"></div>
+            <form id="hub-chat-form" class="hub-chat-form"><input id="hub-chat-input" maxlength="160" placeholder="和牌友说点什么" /><button class="secondary-action small" type="submit">发送</button></form>
+          </div>
         </div>
 
         <div id="empty-view" class="empty-view">
@@ -121,6 +159,9 @@
     </section>
   </main>
   <script>window.__BASE_PATH__ = "{{ base_path }}";</script>
+  <script src="{{ base_path }}/static/js/socket.io.min.js"></script>
+  <script src="{{ base_path }}/static/js/voice.js"></script>
+  <script src="{{ base_path }}/static/js/card-renderer.js"></script>
   <script src="{{ base_path }}/static/js/games.js"></script>
 </body>
 </html>

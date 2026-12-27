@@ -10,7 +10,8 @@ from typing import Dict, List, Optional, Set, Tuple
 from flask import Flask, jsonify, redirect, render_template, request
 from flask_socketio import SocketIO, emit, join_room, leave_room
 
-from game_hub import GAME_CATALOG, apply_action, create_session, get_session, serialize_session
+from game_hub import GAME_CATALOG, apply_action, create_session, get_session, join_session, serialize_session
+from game_hub_socket import handle_hub_disconnect, register_hub_socket_events
 
 
 def _detect_async_mode() -> str:
@@ -37,6 +38,7 @@ socketio = SocketIO(
     ping_interval=10,
     max_http_buffer_size=1_000_000,
 )
+register_hub_socket_events(socketio)
 
 
 ROOM_AUTO_DISBAND_OFFLINE_SECONDS = 30 * 60
@@ -1726,6 +1728,19 @@ def get_game_session_api(session_id: str):
     return jsonify({"ok": True, "session": serialize_session(session, viewer)})
 
 
+@app.post("/api/games/session/<session_id>/join")
+def join_game_session_api(session_id: str):
+    session = get_session(session_id)
+    if session is None:
+        return jsonify({"ok": False, "error": "游戏房间不存在或已过期"}), 404
+    payload = request.get_json(silent=True) or {}
+    try:
+        player = join_session(session, payload.get("name", "牌友"), payload.get("player_id", ""))
+    except (TypeError, ValueError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, "player_id": player["id"], "session": serialize_session(session, player["id"])})
+
+
 @app.post("/api/games/session/<session_id>/action")
 def game_session_action_api(session_id: str):
     session = get_session(session_id)
@@ -1972,6 +1987,8 @@ def on_attach_player(data):
 
 @socketio.on("disconnect")
 def on_disconnect():
+    if handle_hub_disconnect(request.sid, socketio):
+        return
     with state_lock:
         room, player = get_room_by_sid(request.sid)
         if room is None or player is None:
