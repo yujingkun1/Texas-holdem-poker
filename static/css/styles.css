@@ -2346,3 +2346,16 @@ button, input, select {
     font-size: 13px;
   }
 }
+
+.hub-link {
+  display: inline-flex;
+  margin-top: 14px;
+  padding: 10px 16px;
+  border: 1px solid rgba(243, 206, 116, 0.45);
+  border-radius: 10px;
+  color: var(--gold);
+  text-decoration: none;
+  background: rgba(243, 206, 116, 0.08);
+  transition: transform .2s ease, background .2s ease;
+}
+.hub-link:hover { transform: translateY(-1px); background: rgba(243, 206, 116, 0.16); }

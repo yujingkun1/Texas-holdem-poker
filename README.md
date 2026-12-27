@@ -4,6 +4,45 @@
 
 > 基于开源项目 [Leo00-Jin/Texas-holdem-poker](https://github.com/Leo00-Jin/Texas-holdem-poker) 全面升级重构。
 
+## Royal Games Hub
+
+项目现在包含一个统一的多棋牌游戏大厅。访问 `/games` 即可从同一套品牌界面选择玩法并创建试玩房间。
+
+| 玩法 | 房间规模 | 当前能力 |
+| --- | --- | --- |
+| 斗地主 | 3 人 | 54 张牌、发牌、牌型识别、出牌校验、炸弹与火箭比较、轮转和计分 |
+| 保皇 | 5 人 | 双副牌发牌、皇帝与保副角色抽取、基础出牌校验和计分 |
+| 够级 | 6 人 | 双副牌发牌、够级桌人数、出牌校验、轮转和计分 |
+| UNO | 2–10 人 | 标准 108 张牌、变色、跳过、反转、+2、+4、摸牌和胜负计分 |
+| 山麻 | 4 人 | 136 张牌、标准胡牌、七对、摸牌、打牌和基础番数 |
+| 川麻 | 4 人 | 108 张牌、换三张、定缺、标准胡牌和基础番数 |
+
+新玩法的规则模块位于 `game_modes/`，通过框架无关的 Python API 提供给 Flask 房间接口。当前大厅是可直接体验的 MVP，德州扑克继续使用原有的 Socket.IO 实时房间。下一步可以把这些规则状态升级为多人 WebSocket 房间，并复用现有的语音、聊天、邀请链接和断线重连能力。
+
+### Multi-game API
+
+| Endpoint | Method | Purpose |
+| --- | --- | --- |
+| `/api/games/catalog` | GET | 返回可选玩法和房间规模 |
+| `/api/games/session` | POST | 创建一个 MVP 试玩房间 |
+| `/api/games/session/<id>` | GET | 读取房间状态 |
+| `/api/games/session/<id>/action` | POST | 执行出牌、摸牌、过牌、打牌、换三张或胡牌 |
+
+示例请求如下。
+
+```bash
+curl -X POST https://47.108.196.102/poker/api/games/session \
+  -H 'Content-Type: application/json' \
+  -d '{"mode":"mahjong","variant":"chuanma","host":"Alice"}'
+```
+
+### Repository presentation
+
+- 产品定位是一个面向中文牌友的轻量级联机棋牌俱乐部。
+- 德州扑克提供完整桌面体验、语音、AI 陪练、社交互动和移动端布局。
+- 多棋牌游戏大厅提供统一入口，规则模块可以独立测试，也可以继续接入实时房间。
+- 所有前端资源均在仓库内，部署时不依赖外部 CDN。
+
 ## ✨ 核心特性
 
 ### 🎙️ 实时语音开麦（WebRTC + 兼容中继双模）

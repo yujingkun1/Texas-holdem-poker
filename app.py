@@ -10,6 +10,8 @@ from typing import Dict, List, Optional, Set, Tuple
 from flask import Flask, jsonify, redirect, render_template, request
 from flask_socketio import SocketIO, emit, join_room, leave_room
 
+from game_hub import GAME_CATALOG, apply_action, create_session, get_session, serialize_session
+
 
 def _detect_async_mode() -> str:
     forced = os.environ.get("SOCKETIO_ASYNC_MODE", "").strip().lower()
@@ -1659,6 +1661,11 @@ def index():
     )
 
 
+@app.route("/games")
+def games_page():
+    return render_template("games.html", base_path=get_base_path(), game_catalog=GAME_CATALOG)
+
+
 @app.route("/room/<room_code>")
 def game_page(room_code: str):
     code = room_code.strip().upper()
@@ -1689,6 +1696,58 @@ def health_api():
             "rooms": len(rooms),
             "async_mode": ASYNC_MODE,
         })
+
+
+@app.get("/api/games/catalog")
+def games_catalog_api():
+    return jsonify({"ok": True, "games": GAME_CATALOG})
+
+
+@app.post("/api/games/session")
+def create_game_session_api():
+    payload = request.get_json(silent=True) or {}
+    try:
+        session = create_session(
+            payload.get("mode", "doudizhu"),
+            host=(payload.get("host") or payload.get("username") or "玩家"),
+            variant=payload.get("variant", "shanma"),
+        )
+    except (TypeError, ValueError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, "session": serialize_session(session)})
+
+
+@app.get("/api/games/session/<session_id>")
+def get_game_session_api(session_id: str):
+    session = get_session(session_id)
+    if session is None:
+        return jsonify({"ok": False, "error": "游戏房间不存在或已过期"}), 404
+    viewer = (request.args.get("player_id") or "p1").strip() or "p1"
+    return jsonify({"ok": True, "session": serialize_session(session, viewer)})
+
+
+@app.post("/api/games/session/<session_id>/action")
+def game_session_action_api(session_id: str):
+    session = get_session(session_id)
+    if session is None:
+        return jsonify({"ok": False, "error": "游戏房间不存在或已过期"}), 404
+    payload = request.get_json(silent=True) or {}
+    player_id = (payload.get("player_id") or "p1").strip() or "p1"
+    cards = payload.get("cards")
+    if isinstance(cards, str):
+        cards = [cards]
+    try:
+        state = apply_action(
+            session,
+            payload.get("action", ""),
+            player_id=player_id,
+            cards=cards if isinstance(cards, list) else None,
+            card=payload.get("card", ""),
+            color=payload.get("color", ""),
+        )
+    except (TypeError, ValueError, RuntimeError) as exc:
+        return jsonify({"ok": False, "error": str(exc), "session": serialize_session(session, player_id)}), 400
+    return jsonify({"ok": True, "session": state})
 
 
 @app.get("/api/rooms")

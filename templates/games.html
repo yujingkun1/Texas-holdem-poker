@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Royal Games · 多棋牌游戏大厅</title>
+  <link rel="stylesheet" href="{{ base_path }}/static/css/styles.css" />
+  <link rel="stylesheet" href="{{ base_path }}/static/css/games.css" />
+</head>
+<body class="games-body">
+  <main class="games-shell">
+    <header class="games-header">
+      <div>
+        <p class="eyebrow">ROYAL GAMES HUB</p>
+        <h1>多棋牌游戏大厅</h1>
+        <p class="games-subtitle">从德州扑克牌桌进入同一套房间体验，快速试玩斗地主、保皇、够级、UNO 与麻将。</p>
+      </div>
+      <a class="games-back" href="{{ base_path }}/">返回德州大厅</a>
+    </header>
+
+    <section class="games-layout">
+      <aside class="games-panel mode-panel" aria-label="游戏选择">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">GAME MODES</p>
+            <h2>选择玩法</h2>
+          </div>
+          <span class="status-dot">在线</span>
+        </div>
+        <div id="game-catalog" class="mode-list">
+          {% for game in game_catalog if game.id != 'texas-holdem' %}
+          <button class="mode-card{% if loop.first %} active{% endif %}" type="button" data-mode="{{ game.id }}">
+            <span class="mode-name">{{ game.name }}</span>
+            <span class="mode-meta">{{ game.players }} · {{ '可试玩' if game.status == 'mvp' else '在线' }}</span>
+          </button>
+          {% endfor %}
+        </div>
+        <div class="variant-wrap" id="variant-wrap">
+          <label for="variant">麻将规则</label>
+          <select id="variant">
+            <option value="shanma">山麻 · 136 张牌</option>
+            <option value="chuanma">川麻 · 换三张 / 定缺</option>
+          </select>
+        </div>
+        <div class="hub-note">
+          <strong>MVP 规则引擎</strong>
+          <p>每种玩法都使用独立、可测试的 Python 规则模块，后续可无缝接入多人 Socket.IO 房间。</p>
+        </div>
+      </aside>
+
+      <section class="games-panel play-panel" aria-live="polite">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">QUICK TABLE</p>
+            <h2 id="selected-title">斗地主</h2>
+          </div>
+          <span id="session-badge" class="session-badge">未创建房间</span>
+        </div>
+
+        <form id="create-game-form" class="create-row">
+          <label>
+            <span>你的昵称</span>
+            <input id="host-name" maxlength="20" value="玩家" autocomplete="nickname" />
+          </label>
+          <button class="primary-action" type="submit">创建试玩房间</button>
+        </form>
+        <p id="game-error" class="game-error" role="alert"></p>
+
+        <div id="session-view" class="session-view hidden">
+          <div class="session-overview">
+            <div>
+              <span class="muted-label">房间号</span>
+              <strong id="session-id">—</strong>
+            </div>
+            <div>
+              <span class="muted-label">当前行动</span>
+              <strong id="current-player">—</strong>
+            </div>
+            <div>
+              <span class="muted-label">牌堆</span>
+              <strong id="draw-count">—</strong>
+            </div>
+          </div>
+          <div class="table-status" id="table-status">等待操作</div>
+          <div class="players-strip" id="players-strip"></div>
+          <div class="hand-section">
+            <div class="hand-heading">
+              <div>
+                <span class="muted-label">你的手牌</span>
+                <h3 id="hand-count">0 张</h3>
+              </div>
+              <div class="action-row" id="action-row">
+                <button type="button" class="secondary-action" data-action="draw">摸牌</button>
+                <button type="button" class="secondary-action" data-action="pass">过牌</button>
+                <button type="button" class="primary-action small" data-action="win">胡牌</button>
+              </div>
+            </div>
+            <div id="hand-cards" class="hand-cards"></div>
+            <div class="play-controls">
+              <label>出牌/弃牌
+                <input id="card-input" placeholder="点击手牌自动填入，也可手动输入" />
+              </label>
+              <label id="color-wrap" class="hidden">变色
+                <select id="color-input"><option value="red">红</option><option value="yellow">黄</option><option value="green">绿</option><option value="blue">蓝</option></select>
+              </label>
+              <button type="button" id="play-btn" class="primary-action">出牌</button>
+            </div>
+          </div>
+          <div class="history-box">
+            <div class="muted-label">行动记录</div>
+            <ul id="history-list"></ul>
+          </div>
+        </div>
+
+        <div id="empty-view" class="empty-view">
+          <div class="empty-mark">RG</div>
+          <h3>创建一间试玩房</h3>
+          <p>选择左侧玩法并点击创建，系统会自动加入 AI 席位，方便先验证规则和流程。</p>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script>window.__BASE_PATH__ = "{{ base_path }}";</script>
+  <script src="{{ base_path }}/static/js/games.js"></script>
+</body>
+</html>
