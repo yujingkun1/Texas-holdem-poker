@@ -1,4 +1,4 @@
-# Royal Hold'em Poker · 联机德州扑克语音俱乐部 (V3)
+# Royal Hold'em Poker & Games Hub · 联机棋牌俱乐部 (V4)
 
 一款支持**实时开麦语音**、**豪华 2D 椭圆牌桌**、**AI 牌手陪练**与**丰富牌桌互动**的联机德州扑克 Web 应用（Flask + Flask-SocketIO + WebRTC）。
 
