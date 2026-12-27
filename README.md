@@ -29,6 +29,16 @@
 | `/api/games/session/<id>/join` | POST | 通过房间码加入或重连 |
 | `/api/games/session/<id>/action` | POST | 执行出牌、摸牌、过牌、打牌、换三张或胡牌 |
 
+### Socket.IO events
+
+房间客户端使用同一条 `/poker/socket.io` 连接。
+
+- `hub_join` 加入房间或重连
+- `hub_state` 接收按玩家过滤后的手牌和房间状态
+- `hub_action` 执行出牌、摸牌、过牌、打牌或胡牌
+- `hub_chat` 与 `hub_chat_message` 同步房间聊天
+- `hub_voice_*` 负责 WebRTC 信令、语音状态和 HTTPS 中继音频
+
 示例请求如下。
 
 ```bash
