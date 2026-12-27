@@ -60,7 +60,11 @@
   $("#variant").addEventListener("change", (event) => { state.variant = event.target.value; });
   $("#create-game-form").addEventListener("submit", (event) => { event.preventDefault(); createSession(); });
   $("#hand-cards").addEventListener("click", (event) => { const button = event.target.closest("[data-card]"); if (!button) return; state.selectedCard = button.dataset.card; $("#card-input").value = state.selectedCard; refresh(); });
-  $("#play-btn").addEventListener("click", () => { const card = $("#card-input").value.trim() || state.selectedCard; act(state.mode === "mahjong" ? "discard" : "play", { cards: card ? [card] : [], card, color: $("#color-input").value }); });
+  $("#play-btn").addEventListener("click", () => {
+    const raw = $("#card-input").value.trim() || state.selectedCard;
+    const cards = raw ? raw.split(/[\s,，]+/).filter(Boolean) : [];
+    act(state.mode === "mahjong" ? "discard" : "play", { cards, card: cards[0] || "", color: $("#color-input").value });
+  });
   $("#action-row").addEventListener("click", (event) => { const button = event.target.closest("[data-action]"); if (button) act(button.dataset.action); });
   setInterval(refresh, 4000);
 })();
